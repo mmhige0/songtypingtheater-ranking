@@ -37,7 +37,18 @@ curl -X PUT "https://ranking.kayomodoki.com/api/v1/admin/songs/<曲番>" \
 ```
 
 - 本文は`title`・`artist`・`level`の3項目すべて必須（artist・levelはnull可）。新規は201 created、変更ありは200 updated、変更なしは200 unchanged。
+- 任意の `originalSongId` に本家の3桁IDを指定できる。省略時は既存の本家IDを維持（新規曲は通常）、nullで解除する。従来のCSVは本家IDを変更しない。
 - 同じ曲番で送ると曲情報を上書きする。曲番は変更できない。詳細は[API仕様](api-contract.md#曲登録api管理者)。
+
+### 既存曲を本家カテゴリに設定する
+
+ゲームIDと本家IDの対応を確認してから設定する。例（架空のID）:
+
+```sh
+npx wrangler d1 execute DB --remote --command "UPDATE song SET original_song_id = '091', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE game_song_id = '501'"
+```
+
+本家IDは3桁の文字列で、他の本家IDと重複不可。通常に戻す場合は `original_song_id = NULL` に設定する。曲一覧への反映はキャッシュにより最大1時間遅れる。記録の再集計は不要。
 
 ## 今日の曲・人気曲の表示設定
 

@@ -422,6 +422,8 @@ table.ranking { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .song-filter-options { flex: 1 1 260px; max-width: 400px; min-width: 0; }
 .song-filter-body { display: block; }
 .song-filter-options .level-filter { width: 100%; }
+.song-category-tabs { margin-bottom: 12px; }
+.song-category-tabs .chip { min-width: 84px; justify-content: center; }
 .song-filter-options > summary, .mobile-sort .sort-link { display: none; }
 @media (max-width: 767px) {
   .header-inner { gap: 8px; }

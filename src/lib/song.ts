@@ -1,6 +1,8 @@
 // 数字3〜8桁の文字列。先頭ゼロは保持し、すべてゼロ（000等）は不可
 export const isValidGameSongId = (value: string) => /^[0-9]{3,8}$/.test(value) && !/^0+$/.test(value)
 
+export const isValidOriginalSongId = (value: string) => /^[0-9]{3}$/.test(value)
+
 const LEVEL_PATTERN = /^([1-9][0-9]?)([+-]?)$/
 // 難易度未定（-）・不明（?）。文字列のまま保存し、並べ替え値は持たない
 const LEVEL_PLACEHOLDERS = ['-', '?']

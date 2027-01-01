@@ -10,6 +10,8 @@ import {
   LEVEL_FILTER_MAX,
   LEVEL_FILTER_MIN,
   PLAYER_COUNTS,
+  SONG_CATEGORIES,
+  type SongCategory,
   type LevelRange,
   type PlayerCount,
   type SongSort,
@@ -212,6 +214,7 @@ export const TopPage = ({ today, dailySongs, popular }: TopPageProps) => {
 
 export type SongListProps = {
   songs: (SongSummary & { bestScores: BestScores })[]
+  category: SongCategory
   q: string | null
   levelRange: LevelRange | null
   sort: SongSort
@@ -224,12 +227,14 @@ export type SongListProps = {
 // 既定値（Lv.の全範囲・No.の降順・1ページ目）はクエリに付けない
 const songListPath = ({
   q = null,
+  category,
   levelRange,
   sort,
   dir,
   page = 1,
 }: {
   q?: string | null
+  category: SongCategory
   levelRange: LevelRange | null
   sort: SongSort
   dir: SortDir
@@ -237,6 +242,7 @@ const songListPath = ({
 }) =>
   `${SONG_LIST_PATH}${toQuery({
     q,
+    category: category === 'all' ? null : category,
     levelMin: levelRange === null || levelRange.min === LEVEL_FILTER_MIN ? null : levelRange.min,
     levelMax: levelRange === null || levelRange.max === LEVEL_FILTER_MAX ? null : levelRange.max,
     sort: sort === 'id' ? null : sort,
@@ -279,6 +285,7 @@ const SortHeader = ({
   label,
   value,
   q,
+  category,
   levelRange,
   sort,
   dir,
@@ -286,6 +293,7 @@ const SortHeader = ({
   label: string
   value: SongSort
   q: string | null
+  category: SongCategory
   levelRange: LevelRange | null
   sort: SongSort
   dir: SortDir
@@ -294,7 +302,7 @@ const SortHeader = ({
   const nextDir = active && dir === 'desc' ? 'asc' : 'desc'
   return (
     <th aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
-      <a class="sort-link" href={songListPath({ q, levelRange, sort: value, dir: nextDir })}>
+      <a class="sort-link" href={songListPath({ q, category, levelRange, sort: value, dir: nextDir })}>
         {label}
         <span class="sort-arrow" aria-hidden="true">
           {active ? (dir === 'asc' ? '↑' : '↓') : ''}
@@ -329,15 +337,25 @@ const BestCell = ({ song, count, best }: { song: SongSummary; count: PlayerCount
   </td>
 )
 
-export const SongListPage = ({ songs, q, levelRange, sort, dir, page, limit, total }: SongListProps) => (
+export const SongListPage = ({ songs, q, category, levelRange, sort, dir, page, limit, total }: SongListProps) => (
   <Layout title="">
     <div class="song-browser">
+    <nav id="song-categories" class="song-category-tabs chips" aria-label="曲カテゴリ" data-sync>
+      {SONG_CATEGORIES.map((value) => (
+        <a class={category === value ? 'chip active' : 'chip'}
+          href={songListPath({ q, category: value, levelRange, sort, dir })}
+          aria-current={category === value ? 'page' : undefined}>
+          {{ all: 'すべて', normal: '通常', original: '本家' }[value]}
+        </a>
+      ))}
+    </nav>
     <form id="song-search" class="box filters" method="get" action={SONG_LIST_PATH} role="search" data-live="song-results">
+      {category !== 'all' && <input type="hidden" name="category" value={category} />}
       <SearchField
         name="q"
         value={q}
         placeholder="曲番・曲名・アーティスト名で検索"
-        clearHref={songListPath({ levelRange, sort, dir })}
+        clearHref={songListPath({ category, levelRange, sort, dir })}
       />
       <details class="song-filter-options" open data-filtered={levelRange !== null ? "true" : "false"}>
         <summary>絞り込み・並べ替え</summary>
@@ -347,7 +365,7 @@ export const SongListPage = ({ songs, q, levelRange, sort, dir, page, limit, tot
             {sort !== 'id' && <input type="hidden" name="sort" value={sort} />}
             {dir !== 'desc' && <input type="hidden" name="dir" value={dir} />}
             {(['id', 'level'] as const).map((value) => (
-              <a class="sort-link chip" href={songListPath({ q, levelRange, sort: value, dir: sort === value && dir === 'desc' ? 'asc' : 'desc' })}
+              <a class="sort-link chip" href={songListPath({ q, category, levelRange, sort: value, dir: sort === value && dir === 'desc' ? 'asc' : 'desc' })}
                 aria-current={sort === value ? 'true' : undefined}>
                 {value === 'id' ? '曲番号' : '難易度'}{sort === value ? (dir === 'asc' ? ' ↑' : ' ↓') : ''}
               </a>
@@ -361,7 +379,7 @@ export const SongListPage = ({ songs, q, levelRange, sort, dir, page, limit, tot
     <SongListControls />
     <div id="song-results">
       {songs.length === 0 ? (
-        <p class="empty-box">{q !== null || levelRange !== null ? '条件に一致する曲がありません' : '曲はまだ登録されていません'}</p>
+        <p class="empty-box">{q !== null || levelRange !== null || category !== 'all' ? '条件に一致する曲がありません' : '曲はまだ登録されていません'}</p>
       ) : (
         <>
           <p class="result-count small muted">全{total}曲</p>
@@ -369,7 +387,7 @@ export const SongListPage = ({ songs, q, levelRange, sort, dir, page, limit, tot
             page={page}
             limit={limit}
             total={total}
-            href={(p) => songListPath({ q, levelRange, sort, dir, page: p })}
+            href={(p) => songListPath({ q, category, levelRange, sort, dir, page: p })}
             placement="top"
           />
           <div class="box table-wrap">
@@ -384,9 +402,9 @@ export const SongListPage = ({ songs, q, levelRange, sort, dir, page, limit, tot
               </colgroup>
               <thead>
                 <tr>
-                  <SortHeader label="No." value="id" q={q} levelRange={levelRange} sort={sort} dir={dir} />
+                  <SortHeader label="No." value="id" q={q} category={category} levelRange={levelRange} sort={sort} dir={dir} />
                   <th>曲名 / アーティスト</th>
-                  <SortHeader label="Lv." value="level" q={q} levelRange={levelRange} sort={sort} dir={dir} />
+                  <SortHeader label="Lv." value="level" q={q} category={category} levelRange={levelRange} sort={sort} dir={dir} />
                   {PLAYER_COUNTS.map((count) => (
                     <th class="best-head">{count}人</th>
                   ))}
@@ -398,7 +416,7 @@ export const SongListPage = ({ songs, q, levelRange, sort, dir, page, limit, tot
                     {/* No.・曲名・Lv.のどこを押しても曲別ランキングへ。読み上げ・Tab移動は曲名のリンクだけにする */}
                     <td class="song-cell no num">
                       <a class="cell-link" href={songPath(song.gameSongId)} tabindex={-1} aria-hidden="true">
-                        <span class="mobile-song-label">No.</span>{song.gameSongId}
+                        <span class="mobile-song-label">No.</span>{category === 'original' ? song.originalSongId : song.gameSongId}
                       </a>
                     </td>
                     <td class="song-cell">
@@ -428,7 +446,7 @@ export const SongListPage = ({ songs, q, levelRange, sort, dir, page, limit, tot
         page={page}
         limit={limit}
         total={total}
-        href={(p) => songListPath({ q, levelRange, sort, dir, page: p })}
+        href={(p) => songListPath({ q, category, levelRange, sort, dir, page: p })}
         placement="bottom"
       />
     </div>

@@ -13,6 +13,8 @@ export const songs = sqliteTable(
     id: integer('id').primaryKey(),
     // 将来の未承認曲はnull。null以外は一意
     gameSongId: text('game_song_id'),
+    // 本家の曲番号。ゲーム側IDとは別の体系で、nullは通常曲
+    originalSongId: text('original_song_id'),
     title: text('title').notNull(),
     artist: text('artist'),
     level: text('level'),
@@ -23,6 +25,8 @@ export const songs = sqliteTable(
   },
   (t) => [
     uniqueIndex('song_game_song_id_unique').on(t.gameSongId),
+    uniqueIndex('song_original_song_id_unique').on(t.originalSongId),
+    check('song_original_song_id_check', sql`${t.originalSongId} GLOB '[0-9][0-9][0-9]'`),
     // 曲番号順の一覧（4桁以上・先頭ゼロ混在でも数値順）を全件走査せずに取得する
     index('song_status_game_song_number_idx').on(t.status, sql`CAST(${t.gameSongId} AS INTEGER)`, t.gameSongId),
     index('song_status_level_sort_value_idx').on(t.status, t.levelSortValue),

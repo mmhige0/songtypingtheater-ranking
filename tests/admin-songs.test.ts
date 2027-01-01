@@ -50,11 +50,42 @@ describe('PUT /api/v1/admin/songs/:gameSongId', () => {
     const res = await put('001', SONG)
     expect(res.status).toBe(201)
     expect(res.headers.get('Cache-Control')).toBe('no-store')
-    expect(await res.json()).toEqual({ status: 'created', song: { gameSongId: '001', ...SONG } })
+    expect(await res.json()).toEqual({ status: 'created', song: { gameSongId: '001', ...SONG, originalSongId: null } })
 
     const row = await songRow('001')
     expect(row).toMatchObject({ title: SONG.title, level: '5+', level_sort_value: 16, status: 'approved' })
     expect(row?.created_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  })
+
+  it('sets, preserves, updates and clears originalSongId independently of gameSongId', async () => {
+    expect((await put('001', SONG)).status).toBe(201)
+    expect((await put('502', { ...SONG, originalSongId: '001' })).status).toBe(201)
+    const before = await songRow('502')
+    const unchanged = await put('502', SONG)
+    expect(await unchanged.json()).toEqual({
+      status: 'unchanged', song: { gameSongId: '502', ...SONG, originalSongId: '001' },
+    })
+    expect(await songRow('502')).toEqual(before)
+    expect((await put('502', { ...SONG, title: '修正' })).status).toBe(200)
+    expect(await songRow('502')).toMatchObject({ original_song_id: '001', id: before?.id })
+    const changed = await put('502', { ...SONG, originalSongId: '002' })
+    expect(await changed.json()).toMatchObject({ status: 'updated', song: { originalSongId: '002' } })
+    expect((await put('502', { ...SONG, originalSongId: null })).status).toBe(200)
+    expect(await songRow('502')).toMatchObject({ original_song_id: null, id: before?.id })
+  })
+
+  it('rejects duplicate originalSongId for both creation and update without changing rows', async () => {
+    await put('501', { ...SONG, originalSongId: '007' })
+    await expectError(await put('502', { ...SONG, originalSongId: '007' }), 400, 'INVALID_REQUEST')
+    expect(await songRow('502')).toBeNull()
+    await put('502', { ...SONG, originalSongId: '008' })
+    const before = await songRow('502')
+    await expectError(await put('502', { ...SONG, originalSongId: '007' }), 400, 'INVALID_REQUEST')
+    expect(await songRow('502')).toEqual(before)
+  })
+
+  it.each(['', '01', '1000', 'abc', '０１２', ' 12', 12, true])('rejects invalid originalSongId %s', async (originalSongId) => {
+    await expectError(await put('501', { ...SONG, originalSongId }), 400, 'INVALID_REQUEST')
   })
 
   it('returns unchanged for the same body and keeps the row untouched', async () => {

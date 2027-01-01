@@ -62,7 +62,7 @@ export const pickDailySongs = <T extends { createdAt: string }>(songs: T[], date
 // その日の曲。ゲームのミッション（1日ごとの課題曲4曲）と連携するときはここを差し替える
 export const dailySongs = async (db: D1Database, date: string): Promise<SongSummary[]> =>
   pickDailySongs(await listApprovedSongs(db), date, DAILY_SONG_COUNT).map(
-    ({ id, gameSongId, title, artist, level }) => ({ id, gameSongId, title, artist, level }),
+    ({ id, gameSongId, originalSongId, title, artist, level }) => ({ id, gameSongId, originalSongId, title, artist, level }),
   )
 
 // 選べる日付。今日から新しい順にDAILY_HISTORY_DAYS日
