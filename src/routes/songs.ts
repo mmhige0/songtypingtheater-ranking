@@ -10,6 +10,7 @@ import {
   parsePage,
   parsePlayerCount,
   parseSearchText,
+  parseSongCategory,
   parseSongSort,
   parseSortDir,
 } from '../lib/view-query'
@@ -18,7 +19,7 @@ const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 100
 
 // 内部IDは公開しない
-const toPublicSong = ({ gameSongId, title, artist, level }: SongSummary) => ({ gameSongId, title, artist, level })
+const toPublicSong = ({ gameSongId, originalSongId, title, artist, level }: SongSummary) => ({ gameSongId, originalSongId, title, artist, level })
 
 export const songsRoute = new Hono<{ Bindings: Env }>()
 
@@ -28,6 +29,7 @@ songsRoute.get('/', async (c) => {
   const page = parsePage(c.req.query('page'))
   const limit = parseLimit(c.req.query('limit'), DEFAULT_LIMIT, MAX_LIMIT)
   const { songs, total } = await searchSongs(c.env.DB, {
+    category: parseSongCategory(c.req.query('category')),
     q: parseSearchText(c.req.query('q'), 'q'),
     level: parseLevel(c.req.query('level')),
     levelRange: null,

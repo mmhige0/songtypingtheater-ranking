@@ -123,13 +123,17 @@ export const readJsonBody = async (c: Context): Promise<unknown> => {
 }
 
 // 本文がちょうど指定したキーを持つオブジェクトであることを確認する
-export const expectExactObject = <K extends string>(value: unknown, keys: readonly K[]): Record<K, unknown> => {
+export const expectExactObject = <K extends string, O extends string = never>(
+  value: unknown,
+  keys: readonly K[],
+  optionalKeys: readonly O[] = [],
+): Record<K, unknown> & Partial<Record<O, unknown>> => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw invalidRequest('本文はJSONオブジェクトにしてください')
   }
-  const unknownKeys = Object.keys(value).filter((key) => !keys.includes(key as K))
+  const unknownKeys = Object.keys(value).filter((key) => !keys.includes(key as K) && !optionalKeys.includes(key as O))
   if (unknownKeys.length > 0) throw invalidRequest(`不明なフィールドがあります: ${unknownKeys.join(', ')}`)
   const missingKeys = keys.filter((key) => !Object.hasOwn(value, key))
   if (missingKeys.length > 0) throw invalidRequest(`必須フィールドがありません: ${missingKeys.join(', ')}`)
-  return value as Record<K, unknown>
+  return value as Record<K, unknown> & Partial<Record<O, unknown>>
 }

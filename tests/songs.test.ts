@@ -12,7 +12,7 @@ const B = 'f3e1a5de-d740-43d2-bce1-cd513c9b6790'
 const C = '0b5c7a4e-1f2d-4e8a-9c3b-6d7e8f9a0b1c'
 
 type SongsResponse = {
-  songs: { gameSongId: string; title: string; artist: string | null; level: string | null; bestScores: unknown }[]
+  songs: { gameSongId: string; originalSongId: string | null; title: string; artist: string | null; level: string | null; bestScores: unknown }[]
   page: number
   limit: number
   total: number
@@ -45,7 +45,27 @@ describe('GET /api/v1/songs', () => {
     const json = await listSongs()
     expect(json.songs.map((s) => s.gameSongId)).toEqual(['1000', '999', '010', '002'])
     expect(json).toMatchObject({ page: 1, limit: 50, total: 4 })
-    expect(Object.keys(json.songs[0]!).sort()).toEqual(['artist', 'bestScores', 'gameSongId', 'level', 'title'])
+    expect(Object.keys(json.songs[0]!).sort()).toEqual(['artist', 'bestScores', 'gameSongId', 'level', 'originalSongId', 'title'])
+  })
+
+  it('filters categories and uses originalSongId for original-category search, sort and pagination', async () => {
+    await insertSong('501', 'Original A', { originalSongId: '091', level: '3', levelSortValue: 9 })
+    await insertSong('502', 'Original B', { originalSongId: '002', level: '3', levelSortValue: 9 })
+    await insertSong('503', 'Original C', { originalSongId: '010', level: '5', levelSortValue: 15 })
+    const ids = async (query: string) => (await listSongs(query)).songs.map((s) => s.gameSongId)
+    expect(await ids('?category=normal')).toEqual(['1000', '999', '010', '002'])
+    expect(await ids('?category=all')).toEqual(['1000', '999', '503', '502', '501', '010', '002'])
+    expect(await ids('?category=original')).toEqual(['501', '503', '502'])
+    expect(await ids('?category=original&dir=asc')).toEqual(['502', '503', '501'])
+    expect(await ids('?category=original&q=００２')).toEqual(['502'])
+    expect(await ids('?category=original&q=502')).toEqual([])
+    expect(await ids('?q=002')).toEqual(['002'])
+    expect(await ids('?category=original&level=3&sort=level')).toEqual(['502', '501'])
+    expect(await ids('?category=original&q=Original&limit=1&page=2')).toEqual(['503'])
+    expect((await listSongs('?category=original&limit=1')).total).toBe(3)
+    expect((await listSongs('?category=original&limit=1')).songs[0]).toMatchObject({ gameSongId: '501', originalSongId: '091' })
+    const ranking = await get('/api/v1/songs/501/rankings?players=1')
+    expect(await ranking.json()).toMatchObject({ song: { gameSongId: '501', originalSongId: '091' } })
   })
 
   it('searches title and artist case-insensitively and filters by level', async () => {
@@ -88,7 +108,7 @@ describe('GET /api/v1/songs', () => {
   })
 
   it('rejects invalid queries', async () => {
-    for (const query of ['?sort=title', '?dir=up', '?level=abc', '?limit=0', '?page=-1', `?q=${'x'.repeat(101)}`]) {
+    for (const query of ['?category=other', '?sort=title', '?dir=up', '?level=abc', '?limit=0', '?page=-1', `?q=${'x'.repeat(101)}`]) {
       expect((await get(`/api/v1/songs${query}`)).status, query).toBe(400)
     }
   })

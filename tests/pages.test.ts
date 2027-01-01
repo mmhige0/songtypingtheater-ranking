@@ -292,6 +292,31 @@ describe('song list page', () => {
     expect(text).not.toContain('class="dot')
   })
 
+  it('shows category tabs and original numbers while keeping game-id ranking links', async () => {
+    await insertSong('501', '本家曲A', { originalSongId: '091', level: '5', levelSortValue: 15 })
+    await insertSong('502', '本家曲B', { originalSongId: '001', level: '5', levelSortValue: 15 })
+    const all = await html('/songs')
+    expect(all).toContain('href="/songs" aria-current="page">すべて')
+    expect(all).toContain('href="/songs?category=original">本家')
+    expect(all).toContain('<span class="mobile-song-label">No.</span>501')
+    const original = await html('/songs?category=original')
+    expect(original).toContain('aria-current="page">本家')
+    expect(original).toContain('<input type="hidden" name="category" value="original"/>')
+    expect(original).toContain('<span class="mobile-song-label">No.</span>091')
+    expect(original).toContain('<span class="mobile-song-label">No.</span>001')
+    expect(original).toContain('href="/songs/501?players=1"')
+    expect(original).not.toContain('架空の曲名')
+    expect(original.indexOf('本家曲A')).toBeLessThan(original.indexOf('本家曲B'))
+    const normal = await html('/songs?category=normal')
+    expect(normal).toContain('架空の曲名')
+    expect(normal).not.toContain('本家曲A')
+    const filtered = await html('/songs?category=original&q=本家&levelMin=5&levelMax=6&dir=asc')
+    expect(filtered.indexOf('本家曲B')).toBeLessThan(filtered.indexOf('本家曲A'))
+    expect(filtered).toContain('href="/songs?q=%E6%9C%AC%E5%AE%B6&amp;category=original&amp;levelMin=5&amp;levelMax=6"')
+    expect(filtered).toContain('href="/songs?q=%E6%9C%AC%E5%AE%B6&amp;category=normal&amp;levelMin=5&amp;levelMax=6&amp;dir=asc"')
+    expect(await html('/songs/501')).toContain('本家曲A')
+  })
+
   it('shows every member of the top team and the full combo mark', async () => {
     await insertPlay({
       playId: 'p1',

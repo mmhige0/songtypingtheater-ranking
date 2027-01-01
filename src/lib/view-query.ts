@@ -84,6 +84,16 @@ export const parseLevelRange = (minValue: string | undefined, maxValue: string |
   return min === LEVEL_FILTER_MIN && max === LEVEL_FILTER_MAX ? null : { min, max }
 }
 
+export const SONG_CATEGORIES = ['all', 'normal', 'original'] as const
+export type SongCategory = (typeof SONG_CATEGORIES)[number]
+
+export const parseSongCategory = (value: string | undefined): SongCategory => {
+  const raw = optional(value)
+  if (raw === undefined) return 'all'
+  if (!SONG_CATEGORIES.includes(raw as SongCategory)) throw invalidRequest('categoryはall、normal、originalにしてください')
+  return raw as SongCategory
+}
+
 export const SONG_SORTS = ['id', 'level'] as const
 export type SongSort = (typeof SONG_SORTS)[number]
 

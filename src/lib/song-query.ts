@@ -1,20 +1,22 @@
-import type { LevelRange, SongSort, SortDir } from './view-query'
+import type { LevelRange, SongCategory, SongSort, SortDir } from './view-query'
 
 // 公開の曲一覧・ランキングの対象はstatus=approvedの曲だけ
 
 export type SongSummary = {
   id: number
   gameSongId: string
+  originalSongId: string | null
   title: string
   artist: string | null
   level: string | null
 }
 
-type SongRow = { id: number; game_song_id: string; title: string; artist: string | null; level: string | null }
+type SongRow = { id: number; game_song_id: string; original_song_id: string | null; title: string; artist: string | null; level: string | null }
 
 const toSummary = (row: SongRow): SongSummary => ({
   id: row.id,
   gameSongId: row.game_song_id,
+  originalSongId: row.original_song_id,
   title: row.title,
   artist: row.artist,
   level: row.level,
@@ -42,7 +44,7 @@ const loadApprovedSongs = async (db: D1Database): Promise<CachedSong[]> => {
   const loadedGeneration = generation
   const { results } = await db
     .prepare(
-      `SELECT id, game_song_id, title, artist, level, level_sort_value, created_at FROM song WHERE status = 'approved'`,
+      `SELECT id, game_song_id, original_song_id, title, artist, level, level_sort_value, created_at FROM song WHERE status = 'approved'`,
     )
     .all<SongRow & { level_sort_value: number | null; created_at: string }>()
   const songs = results.map((row) => ({
@@ -65,7 +67,9 @@ const normalizeSearchText = (s: string) =>
 
 // 曲番号・曲名・アーティストの部分一致（英字の大小、ひらがな・カタカナは区別しない）。
 // レベルの範囲はLv.5〜7なら「5-」〜「7+」で、レベル未設定の曲は含めない
-const matches = (song: CachedSong, q: string | null, level: string | null, levelRange: LevelRange | null) => {
+const matches = (song: CachedSong, q: string | null, level: string | null, levelRange: LevelRange | null, category: SongCategory) => {
+  if (category === 'normal' && song.originalSongId !== null) return false
+  if (category === 'original' && song.originalSongId === null) return false
   if (level !== null && song.level !== level) return false
   if (
     levelRange !== null &&
@@ -78,7 +82,7 @@ const matches = (song: CachedSong, q: string | null, level: string | null, level
   if (q === null) return true
   const lq = normalizeSearchText(q)
   return (
-    song.gameSongId.includes(q.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))) || normalizeSearchText(song.title).includes(lq) || normalizeSearchText(song.artist ?? '').includes(lq)
+    (category === 'original' ? song.originalSongId! : song.gameSongId).includes(q.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))) || normalizeSearchText(song.title).includes(lq) || normalizeSearchText(song.artist ?? '').includes(lq)
   )
 }
 
@@ -89,14 +93,17 @@ const compare = (a: number | string, b: number | string) => (a < b ? -1 : a > b 
 const byId = (a: CachedSong, b: CachedSong) =>
   compare(a.songNumber, b.songNumber) || compare(a.gameSongId, b.gameSongId)
 
-const songComparator = (sort: SongSort, dir: SortDir) => {
+const songComparator = (sort: SongSort, dir: SortDir, category: SongCategory) => {
+  const byNumber = category === 'original'
+    ? (a: CachedSong, b: CachedSong) => compare(a.originalSongId!, b.originalSongId!)
+    : byId
   const sign = dir === 'desc' ? -1 : 1
-  if (sort === 'id') return (a: CachedSong, b: CachedSong) => sign * byId(a, b)
+  if (sort === 'id') return (a: CachedSong, b: CachedSong) => sign * byNumber(a, b)
   return (a: CachedSong, b: CachedSong) => {
     if (a.levelSortValue === null || b.levelSortValue === null) {
-      return compare(a.levelSortValue === null ? 1 : 0, b.levelSortValue === null ? 1 : 0) || byId(a, b)
+      return compare(a.levelSortValue === null ? 1 : 0, b.levelSortValue === null ? 1 : 0) || byNumber(a, b)
     }
-    return sign * compare(a.levelSortValue, b.levelSortValue) || byId(a, b)
+    return sign * compare(a.levelSortValue, b.levelSortValue) || byNumber(a, b)
   }
 }
 
@@ -104,6 +111,7 @@ export const searchSongs = async (
   db: D1Database,
   {
     q,
+    category,
     level,
     levelRange,
     sort,
@@ -112,6 +120,7 @@ export const searchSongs = async (
     offset,
   }: {
     q: string | null
+    category: SongCategory
     level: string | null
     levelRange: LevelRange | null
     sort: SongSort
@@ -120,12 +129,12 @@ export const searchSongs = async (
     offset: number
   },
 ) => {
-  const matched = (await loadApprovedSongs(db)).filter((song) => matches(song, q, level, levelRange))
-  matched.sort(songComparator(sort, dir))
+  const matched = (await loadApprovedSongs(db)).filter((song) => matches(song, q, level, levelRange, category))
+  matched.sort(songComparator(sort, dir, category))
   return {
     songs: matched
       .slice(offset, offset + limit)
-      .map(({ id, gameSongId, title, artist, level }) => ({ id, gameSongId, title, artist, level })),
+      .map(({ id, gameSongId, originalSongId, title, artist, level }) => ({ id, gameSongId, originalSongId, title, artist, level })),
     total: matched.length,
   }
 }
@@ -135,7 +144,7 @@ export const listApprovedSongs = async (db: D1Database) => [...(await loadApprov
 
 export const findApprovedSong = async (db: D1Database, gameSongId: string) => {
   const row = await db
-    .prepare(`SELECT id, game_song_id, title, artist, level FROM song WHERE game_song_id = ? AND status = 'approved'`)
+    .prepare(`SELECT id, game_song_id, original_song_id, title, artist, level FROM song WHERE game_song_id = ? AND status = 'approved'`)
     .bind(gameSongId)
     .first<SongRow>()
   return row ? toSummary(row) : null

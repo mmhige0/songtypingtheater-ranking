@@ -9,13 +9,13 @@ const NOW = '2026-10-10T13:00:00.000Z'
 export const insertSong = async (
   gameSongId: string,
   title: string,
-  { artist = null as string | null, level = null as string | null, levelSortValue = null as number | null } = {},
+  { artist = null as string | null, level = null as string | null, levelSortValue = null as number | null, originalSongId = null as string | null } = {},
 ) => {
   const row = await env.DB.prepare(
-    `INSERT INTO song (game_song_id, title, artist, level, level_sort_value, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 'approved', ?, ?) RETURNING id`,
+    `INSERT INTO song (game_song_id, original_song_id, title, artist, level, level_sort_value, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'approved', ?, ?) RETURNING id`,
   )
-    .bind(gameSongId, title, artist, level, levelSortValue, NOW, NOW)
+    .bind(gameSongId, originalSongId, title, artist, level, levelSortValue, NOW, NOW)
     .first<{ id: number }>()
   return row!.id
 }

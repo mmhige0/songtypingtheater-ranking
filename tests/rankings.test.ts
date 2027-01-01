@@ -50,7 +50,7 @@ describe('GET /api/v1/songs/{gameSongId}/rankings', () => {
     await insertPlay({ playId: 'p4', songRefId: song, score: 95, participants: pair(A, 'A', C, 'C') })
 
     const json = await rankings('players=2')
-    expect(json.song).toEqual({ gameSongId: '001', title: '架空の曲名', artist: '架空のアーティスト', level: '5+' })
+    expect(json.song).toEqual({ gameSongId: '001', originalSongId: null, title: '架空の曲名', artist: '架空のアーティスト', level: '5+' })
     expect(json.entries.map((e) => [e.rank, e.score])).toEqual([
       [1, 110],
       [2, 95],

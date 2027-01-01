@@ -62,6 +62,21 @@ describe('song', () => {
     await expect(insertSong('001')).rejects.toThrow(duplicateError('song.game_song_id', 'UNIQUE'))
   })
 
+  it('stores originalSongId independently and enforces format and uniqueness', async () => {
+    await insertSong('502')
+    await insertSong('503')
+    await run('UPDATE song SET original_song_id = ? WHERE game_song_id = ?', '001', '502')
+    const row = await env.DB.prepare('SELECT original_song_id FROM song WHERE game_song_id = ?').bind('502').first('original_song_id')
+    expect(row).toBe('001')
+    await expect(run('UPDATE song SET original_song_id = ? WHERE game_song_id = ?', '001', '503'))
+      .rejects.toThrow(duplicateError('song.original_song_id', 'UNIQUE'))
+    for (const invalid of ['01', '1000', 'abc', '０１２']) {
+      await expect(run('UPDATE song SET original_song_id = ? WHERE game_song_id = ?', invalid, '503')).rejects.toThrow(CHECK_ERROR)
+    }
+    await run('UPDATE song SET original_song_id = NULL WHERE game_song_id = ?', '502')
+    await run('UPDATE song SET original_song_id = ? WHERE game_song_id = ?', '001', '503')
+  })
+
   it('allows multiple songs without gameSongId', async () => {
     await insertSong(null, 'pending')
     await expect(insertSong(null, 'pending')).resolves.toBeDefined()

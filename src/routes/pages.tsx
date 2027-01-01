@@ -16,6 +16,7 @@ import {
   parsePage,
   parsePlayerCount,
   parseSearchText,
+  parseSongCategory,
   parseSongSort,
   parseSortDir,
 } from '../lib/view-query'
@@ -80,6 +81,7 @@ pages.get('/', async (c) => {
 })
 
 pages.get(SONG_LIST_PATH, async (c) => {
+  const category = parseSongCategory(c.req.query('category'))
   const q = parseSearchText(c.req.query('q'), 'q')
   const levelRange = parseLevelRange(c.req.query('levelMin'), c.req.query('levelMax'))
   const sort = parseSongSort(c.req.query('sort'))
@@ -87,6 +89,7 @@ pages.get(SONG_LIST_PATH, async (c) => {
   const page = parsePage(c.req.query('page'))
   const { songs, total } = await searchSongs(c.env.DB, {
     q,
+    category,
     level: null,
     levelRange,
     sort,
@@ -103,6 +106,7 @@ pages.get(SONG_LIST_PATH, async (c) => {
     <SongListPage
       songs={songs.map((song) => ({ ...song, bestScores: bestScores.get(song.id)! }))}
       q={q}
+      category={category}
       levelRange={levelRange}
       sort={sort}
       dir={dir}
