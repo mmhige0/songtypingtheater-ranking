@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
-    "hono": "^5.0.7"
+    "hono": "^5.0.8"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
